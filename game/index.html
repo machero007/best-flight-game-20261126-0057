@@ -10,22 +10,27 @@
     font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #eaf4fb; }
   #scene { position: fixed; inset: 0; }
   #scene canvas { display: block; }
-  .panel { background: rgba(8, 20, 30, 0.62); border: 1px solid rgba(160, 210, 240, 0.35);
-    border-radius: 8px; backdrop-filter: blur(2px); }
+  /* Soft cinematic vignette over the scene (pure CSS, no images). */
+  #vignette { position: fixed; inset: 0; pointer-events: none;
+    background: radial-gradient(ellipse at center, rgba(0,0,0,0) 58%, rgba(10,10,20,0.28) 100%); }
+  .panel { background: rgba(8, 20, 30, 0.68); border: 1px solid rgba(255, 200, 110, 0.38);
+    border-radius: 8px; backdrop-filter: blur(2px);
+    box-shadow: 0 0 14px rgba(0,0,0,0.35), inset 0 0 18px rgba(80,140,200,0.08); }
   .num { font-family: "Consolas", "SF Mono", ui-monospace, monospace; }
   /* Top instrument bar */
   #hud-top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex;
     justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
   .instr { display: flex; gap: 10px; }
   .gauge { padding: 8px 12px; min-width: 92px; text-align: center; }
-  .gauge .lbl { font-size: 10px; letter-spacing: 2px; color: #9fd4ef; }
-  .gauge .val { font-size: 22px; font-weight: 700; color: #fff; }
+  .gauge .lbl { font-size: 10px; letter-spacing: 2px; color: #ffd9a0; }
+  .gauge .val { font-size: 22px; font-weight: 700; color: #fff;
+    text-shadow: 0 0 12px rgba(140, 200, 255, 0.65), 0 1px 2px rgba(0,0,0,0.6); }
   #hud-compass-wrap { flex: 1; max-width: 460px; padding: 6px 0 2px; overflow: hidden;
     position: relative; height: 34px; }
   #hud-compass { position: relative; height: 100%; }
   #hud-compass span { position: absolute; top: 2px; transform: translateX(-50%);
     font-size: 13px; color: #9fd4ef; font-family: "Consolas", ui-monospace, monospace; }
-  #hud-compass-wrap::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
+  #hud-compass-wrap::after { content: ""; position: absolute; left: 50%; top: 3px; height: 11px;
     width: 2px; background: #ffb020; transform: translateX(-50%); }
   .meta { padding: 8px 12px; text-align: right; font-size: 13px; line-height: 1.5; }
   .meta b { color: #ffd76a; }
@@ -42,13 +47,15 @@
   #hud-right { position: fixed; right: 12px; bottom: 12px; display: flex;
     flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
   #hud-attitude { width: 132px; height: 132px; border-radius: 50%;
-    background: rgba(8, 20, 30, 0.62); border: 1px solid rgba(160, 210, 240, 0.35); }
+    background: rgba(8, 20, 30, 0.62); border: 1px solid rgba(255, 200, 110, 0.45);
+    box-shadow: 0 0 16px rgba(255, 190, 90, 0.25), 0 0 14px rgba(0,0,0,0.35); }
   #hud-help { padding: 8px 12px; font-size: 12px; line-height: 1.6; text-align: right; color: #cfe6f2; }
   #hud-help b { color: #fff; }
   /* Centre messages */
   #hud-msg { position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
     padding: 8px 18px; font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
-    color: #fff; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+    color: #fff; text-shadow: 0 0 14px rgba(255, 200, 110, 0.5), 0 1px 3px rgba(0,0,0,0.7);
+    opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
   #hud-warn { position: fixed; top: 132px; left: 50%; transform: translateX(-50%);
     padding: 6px 14px; font-size: 14px; font-weight: 700; letter-spacing: 1px; color: #ff5340;
     opacity: 0; pointer-events: none; white-space: nowrap; }
@@ -74,6 +81,7 @@
 </head>
 <body>
 <div id="scene"></div>
+<div id="vignette"></div>
 
 <div id="hud-top">
   <div class="instr">
