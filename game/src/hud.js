@@ -48,9 +48,9 @@ export function drawAttitude(canvas, pitch, bank) {
   ctx.translate(cx, cy);
   ctx.rotate(-bank);
   const pitchPx = Math.max(-h, Math.min(h, pitch * (h / 1.2)));
-  ctx.fillStyle = '#2f6fb2';
+  ctx.fillStyle = '#3a7bd5';
   ctx.fillRect(-w, -h + pitchPx, w * 2, h);
-  ctx.fillStyle = '#7a5a34';
+  ctx.fillStyle = '#8a6a3f';
   ctx.fillRect(-w, pitchPx, w * 2, h);
   ctx.strokeStyle = '#f5f5f0';
   ctx.lineWidth = 2;
@@ -70,10 +70,16 @@ export function drawAttitude(canvas, pitch, bank) {
   ctx.moveTo(cx, cy - 8);
   ctx.lineTo(cx, cy + 2);
   ctx.stroke();
-  ctx.strokeStyle = '#9fb3c8';
+  ctx.strokeStyle = '#ffd76a';
   ctx.lineWidth = 3;
   ctx.beginPath();
   ctx.arc(cx, cy, w / 2 - 2, 0, Math.PI * 2);
+  ctx.stroke();
+  // Soft golden glow ring around the bezel.
+  ctx.strokeStyle = 'rgba(255, 215, 106, 0.35)';
+  ctx.lineWidth = 7;
+  ctx.beginPath();
+  ctx.arc(cx, cy, w / 2 - 5, 0, Math.PI * 2);
   ctx.stroke();
 }
 
@@ -91,7 +97,7 @@ export function updateHud(hud, state, mission, viewMode, now) {
   const hdg = Math.round(compassHeading(state));
   hud.hdg.textContent = `${String(hdg).padStart(3, '0')}°`;
   // Compass strip: labels slide so the current heading stays centred.
-  const pxPerDeg = 2.4;
+  const pxPerDeg = 50 / 80; // % of strip width per degree — ±75° fits the strip
   let strip = '';
   for (const [label, deg] of COMPASS_POINTS) {
     let d = deg - hdg;

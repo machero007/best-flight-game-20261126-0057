@@ -10,6 +10,7 @@ import { WORLD, COLORS, RINGS, RUNWAY, valleyX } from './config.js';
 import {
   buildTerrain,
   buildLake,
+  updateLake,
   buildRunway,
   buildTrees,
   buildLandmarks,
@@ -43,32 +44,46 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+// Golden-hour grade: filmic tone curve, slightly warm exposure.
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 document.getElementById('scene').appendChild(renderer.domElement);
 
 // ---------- scene, sky, light ----------
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfe5ef, 900, 4200);
+// Warm evening haze so distant ridges melt into the light.
+scene.fog = new THREE.Fog(COLORS.fog, 1000, 4600);
 
+// Golden-hour sky dome: deep blue overhead, pale blue mid-sky, warm
+// peach at the horizon, with a glow around the low sun.
 const skyGeo = new THREE.SphereGeometry(6000, 24, 16);
 const skyMat = new THREE.ShaderMaterial({
   side: THREE.BackSide,
   depthWrite: false,
   uniforms: {
     top: { value: new THREE.Color(COLORS.skyTop) },
-    bottom: { value: new THREE.Color(COLORS.skyBottom) },
+    mid: { value: new THREE.Color(COLORS.skyMid) },
+    horizon: { value: new THREE.Color(COLORS.skyHorizon) },
+    sunDir: { value: new THREE.Vector3(0.62, 0.3, 0.72).normalize() },
+    sunCol: { value: new THREE.Color(0xffd9a0) },
   },
   vertexShader: 'varying vec3 vP; void main(){ vP = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
   fragmentShader:
-    'uniform vec3 top; uniform vec3 bottom; varying vec3 vP;' +
-    'void main(){ float t = clamp(normalize(vP).y * 1.6 + 0.25, 0.0, 1.0);' +
-    ' gl_FragColor = vec4(mix(bottom, top, t), 1.0); }',
+    'uniform vec3 top; uniform vec3 mid; uniform vec3 horizon; uniform vec3 sunDir; uniform vec3 sunCol; varying vec3 vP;' +
+    'void main(){ vec3 d = normalize(vP);' +
+    ' vec3 col = d.y > 0.18 ? mix(mid, top, smoothstep(0.18, 0.75, d.y)) : mix(horizon, mid, smoothstep(-0.05, 0.18, d.y));' +
+    ' float g = pow(max(dot(d, sunDir), 0.0), 10.0);' +
+    ' col += sunCol * g * 0.55;' +
+    ' gl_FragColor = vec4(col, 1.0); }',
 });
 scene.add(new THREE.Mesh(skyGeo, skyMat));
 
-const hemi = new THREE.HemisphereLight(0xbfd9ee, 0x5d6b4a, 0.9);
+// Warm sky / warm ground hemisphere, plus a low amber sun for long
+// shadows and a faint cool fill so the shadow side never goes black.
+const hemi = new THREE.HemisphereLight(0xffd9a8, 0x8a6f4d, 0.85);
 scene.add(hemi);
-const sun = new THREE.DirectionalLight(COLORS.sun, 2.1);
-sun.position.set(1400, 1900, 900);
+const sun = new THREE.DirectionalLight(COLORS.sun, 2.6);
+sun.position.set(1400, 700, 900);
 sun.castShadow = true;
 sun.shadow.mapSize.set(1024, 1024);
 sun.shadow.camera.left = -260;
@@ -76,30 +91,38 @@ sun.shadow.camera.right = 260;
 sun.shadow.camera.top = 260;
 sun.shadow.camera.bottom = -260;
 sun.shadow.camera.far = 5200;
+sun.shadow.bias = -0.0004;
+sun.shadow.normalBias = 1.5;
 scene.add(sun);
 scene.add(sun.target);
+const fill = new THREE.DirectionalLight(0xbfd4ff, 0.5);
+fill.position.set(-600, 400, -800);
+scene.add(fill);
+scene.add(fill.target);
 
 // Sun disc in the sky, a soft sprite made on a canvas (no files).
 const sunCanvas = document.createElement('canvas');
-sunCanvas.width = 128;
-sunCanvas.height = 128;
+sunCanvas.width = 256;
+sunCanvas.height = 256;
 const sctx = sunCanvas.getContext('2d');
-const grad = sctx.createRadialGradient(64, 64, 4, 64, 64, 64);
-grad.addColorStop(0, 'rgba(255, 244, 200, 1)');
-grad.addColorStop(0.35, 'rgba(255, 230, 150, 0.85)');
-grad.addColorStop(1, 'rgba(255, 230, 150, 0)');
+const grad = sctx.createRadialGradient(128, 128, 6, 128, 128, 128);
+grad.addColorStop(0, 'rgba(255, 250, 225, 1)');
+grad.addColorStop(0.22, 'rgba(255, 214, 130, 0.95)');
+grad.addColorStop(0.55, 'rgba(255, 170, 80, 0.35)');
+grad.addColorStop(1, 'rgba(255, 170, 80, 0)');
 sctx.fillStyle = grad;
-sctx.fillRect(0, 0, 128, 128);
+sctx.fillRect(0, 0, 256, 256);
 const sunSprite = new THREE.Sprite(
   new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(sunCanvas), depthWrite: false, fog: false })
 );
-sunSprite.position.set(2600, 2400, 1800);
-sunSprite.scale.set(700, 700, 1);
+// Low in the west, in the same direction the light comes from.
+sunSprite.position.set(3400, 1650, 3900);
+sunSprite.scale.set(1500, 1500, 1);
 scene.add(sunSprite);
 
 // ---------- world ----------
 buildTerrain(scene);
-buildLake(scene);
+const lake = buildLake(scene);
 buildRunway(scene);
 buildTrees(scene);
 const landmarks = buildLandmarks(scene);
@@ -189,7 +212,12 @@ function restart() {
   Object.assign(state, fresh);
   rings.forEach((r) => {
     r.flown = false;
+    r.sparkleStart = -1;
+    r.sparkle.visible = false;
     r.mesh.material.color.setHex(0xffb020);
+    r.mesh.material.emissive.setHex(0xff9a10);
+    r.halo.material.color.setHex(0xffb020);
+    r.halo.material.opacity = 0.22;
     r.marker.material.color.setHex(0xffb020);
     r.mesh.material.opacity = 0.9;
   });
@@ -250,6 +278,8 @@ function frame() {
     plane.navLeft.visible = blink;
     plane.navRight.visible = !blink;
     for (const hub of landmarks.blades) hub.rotation.z += dt * 0.9;
+    if (landmarks.beam) landmarks.beam.rotation.y += dt * 0.5;
+    updateLake(lake, simTime);
     updateClouds(clouds, dt);
     audio.update(state);
   }
@@ -261,10 +291,13 @@ function frame() {
   // hidden in cockpit view (real sims render it as a blur instead).
   plane.prop.visible = viewMode !== 'cockpit';
 
-  // Sun shadow follows the plane.
-  sun.position.set(state.pos.x + 900, state.pos.y + 800, state.pos.z + 500);
+  // Sun shadow follows the plane; the low sun throws long shadows.
+  sun.position.set(state.pos.x + 1100, state.pos.y + 520, state.pos.z + 650);
   sun.target.position.copy(state.pos);
   sun.target.updateMatrixWorld();
+  fill.position.set(state.pos.x - 600, state.pos.y + 400, state.pos.z - 800);
+  fill.target.position.copy(state.pos);
+  fill.target.updateMatrixWorld();
 
   // Camera.
   if (viewMode === 'chase') {
