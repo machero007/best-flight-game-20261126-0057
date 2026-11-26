@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ridge Runner — Kestrel Valley Courier</title>
+<link rel="icon" href="data:,">
+<style>
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0c1620;
+    font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #eaf4fb; }
+  #scene { position: fixed; inset: 0; }
+  #scene canvas { display: block; }
+  .panel { background: rgba(8, 20, 30, 0.62); border: 1px solid rgba(160, 210, 240, 0.35);
+    border-radius: 8px; backdrop-filter: blur(2px); }
+  .num { font-family: "Consolas", "SF Mono", ui-monospace, monospace; }
+  /* Top instrument bar */
+  #hud-top { position: fixed; top: 12px; left: 12px; right: 12px; display: flex;
+    justify-content: space-between; align-items: flex-start; gap: 12px; pointer-events: none; }
+  .instr { display: flex; gap: 10px; }
+  .gauge { padding: 8px 12px; min-width: 92px; text-align: center; }
+  .gauge .lbl { font-size: 10px; letter-spacing: 2px; color: #9fd4ef; }
+  .gauge .val { font-size: 22px; font-weight: 700; color: #fff; }
+  #hud-compass-wrap { flex: 1; max-width: 460px; padding: 6px 0 2px; overflow: hidden;
+    position: relative; height: 34px; }
+  #hud-compass { position: relative; height: 100%; }
+  #hud-compass span { position: absolute; top: 2px; transform: translateX(-50%);
+    font-size: 13px; color: #9fd4ef; font-family: "Consolas", ui-monospace, monospace; }
+  #hud-compass-wrap::after { content: ""; position: absolute; left: 50%; top: 0; bottom: 0;
+    width: 2px; background: #ffb020; transform: translateX(-50%); }
+  .meta { padding: 8px 12px; text-align: right; font-size: 13px; line-height: 1.5; }
+  .meta b { color: #ffd76a; }
+  /* Bottom bars */
+  #hud-bottom { position: fixed; left: 12px; bottom: 12px; display: flex;
+    flex-direction: column; gap: 6px; pointer-events: none; }
+  .bar-row { display: flex; align-items: center; gap: 8px; padding: 6px 10px; }
+  .bar-row .lbl { width: 64px; font-size: 11px; letter-spacing: 1.5px; color: #9fd4ef; }
+  .bar { width: 180px; height: 10px; background: rgba(255,255,255,0.14); border-radius: 5px; overflow: hidden; }
+  .bar-fill { height: 100%; background: #37e08a; border-radius: 5px; transition: width 0.15s; }
+  .bar-fill.low { background: #ff5340; }
+  #hud-dmg-fill { background: #ff9a3d; }
+  /* Attitude indicator + help, bottom right */
+  #hud-right { position: fixed; right: 12px; bottom: 12px; display: flex;
+    flex-direction: column; align-items: flex-end; gap: 8px; pointer-events: none; }
+  #hud-attitude { width: 132px; height: 132px; border-radius: 50%;
+    background: rgba(8, 20, 30, 0.62); border: 1px solid rgba(160, 210, 240, 0.35); }
+  #hud-help { padding: 8px 12px; font-size: 12px; line-height: 1.6; text-align: right; color: #cfe6f2; }
+  #hud-help b { color: #fff; }
+  /* Centre messages */
+  #hud-msg { position: fixed; top: 84px; left: 50%; transform: translateX(-50%);
+    padding: 8px 18px; font-size: 16px; font-weight: 600; letter-spacing: 0.5px;
+    color: #fff; opacity: 0; transition: opacity 0.3s; pointer-events: none; white-space: nowrap; }
+  #hud-warn { position: fixed; top: 132px; left: 50%; transform: translateX(-50%);
+    padding: 6px 14px; font-size: 14px; font-weight: 700; letter-spacing: 1px; color: #ff5340;
+    opacity: 0; pointer-events: none; white-space: nowrap; }
+  .banner { position: fixed; top: 38%; left: 50%; transform: translate(-50%, -50%);
+    font-size: 54px; font-weight: 800; letter-spacing: 4px; color: #fff;
+    text-shadow: 0 2px 18px rgba(0,0,0,0.7); display: none; pointer-events: none; }
+  .banner.crashed { display: block; color: #ff6a55; }
+  .banner.complete { display: block; color: #37e08a; }
+  .banner.landed { display: block; color: #ffd76a; }
+  /* Start menu */
+  #hud-menu { position: fixed; inset: 0; display: flex; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center;
+    background: linear-gradient(rgba(6, 16, 26, 0.25), rgba(6, 16, 26, 0.72)); }
+  #hud-menu h1 { margin: 0; font-size: 64px; letter-spacing: 8px; color: #fff;
+    text-shadow: 0 3px 24px rgba(0,0,0,0.8); }
+  #hud-menu h2 { margin: 6px 0 22px; font-size: 19px; font-weight: 400; letter-spacing: 4px; color: #ffd76a; }
+  #hud-menu p { margin: 4px 0; font-size: 15px; color: #d8ecf7; }
+  #hud-menu .go { margin-top: 26px; font-size: 18px; font-weight: 700; letter-spacing: 2px;
+    color: #10202e; background: #ffd76a; padding: 12px 26px; border-radius: 8px; }
+  #hud-menu .keys { margin-top: 18px; font-size: 13px; color: #a9c8da; line-height: 1.8; }
+  #hud-menu .keys b { color: #fff; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div id="hud-top">
+  <div class="instr">
+    <div class="gauge panel"><div class="lbl">ALTITUDE</div><div class="val num" id="hud-alt">0 FT</div></div>
+    <div class="gauge panel"><div class="lbl">AIRSPEED</div><div class="val num" id="hud-spd">0 KT</div></div>
+    <div class="gauge panel"><div class="lbl">HEADING</div><div class="val num" id="hud-hdg">000°</div></div>
+  </div>
+  <div id="hud-compass-wrap" class="panel"><div id="hud-compass"></div></div>
+  <div class="meta panel">
+    <div><b id="hud-rings">RINGS 0 / 6</b></div>
+    <div><span id="hud-score">0 PTS</span> · <span id="hud-time">--:--</span></div>
+    <div>VIEW <span id="hud-view">CHASE</span></div>
+  </div>
+</div>
+
+<div id="hud-msg" class="panel"></div>
+<div id="hud-warn" class="panel"></div>
+<div id="hud-banner" class="banner"></div>
+
+<div id="hud-bottom">
+  <div class="bar-row panel"><span class="lbl">THROTTLE</span><div class="bar"><div class="bar-fill" id="hud-thr-fill" style="width:0%"></div></div></div>
+  <div class="bar-row panel"><span class="lbl">FUEL</span><div class="bar"><div class="bar-fill" id="hud-fuel-fill" style="width:100%"></div></div></div>
+  <div class="bar-row panel"><span class="lbl">DAMAGE</span><div class="bar"><div class="bar-fill" id="hud-dmg-fill" style="width:0%"></div></div></div>
+</div>
+
+<div id="hud-right">
+  <canvas id="hud-attitude" width="132" height="132"></canvas>
+  <div id="hud-help" class="panel">
+    <b>↑/↓</b> pitch · <b>←/→</b> roll · <b>A/D</b> rudder<br>
+    <b>W/S</b> throttle · <b>Shift/Ctrl</b> throttle · <b>Space</b> brake<br>
+    <b>C</b> camera · <b>R</b> restart · <b>P</b> pause · drag mouse to look
+  </div>
+</div>
+
+<div id="hud-menu">
+  <h1>RIDGE RUNNER</h1>
+  <h2>KESTREL VALLEY COURIER</h2>
+  <p>Fly the Kestrel K-2 up the valley, through all six rings,</p>
+  <p>then bring her home to Kestrel Field. Watch your fuel.</p>
+  <div class="go">PRESS ENTER OR CLICK TO FLY</div>
+  <div class="keys">
+    <b>↑ / ↓</b> pitch &nbsp;·&nbsp; <b>← / →</b> roll &nbsp;·&nbsp; <b>A / D</b> rudder<br>
+    <b>W / S</b> throttle &nbsp;·&nbsp; <b>Shift / Ctrl</b> throttle &nbsp;·&nbsp; <b>Space</b> airbrake<br>
+    <b>C</b> chase / cockpit camera &nbsp;·&nbsp; <b>R</b> restart &nbsp;·&nbsp; <b>P</b> pause
+  </div>
+</div>
+
+<script src="./vendor/three.min.js"></script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
